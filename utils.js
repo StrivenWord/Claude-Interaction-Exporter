@@ -29,6 +29,19 @@ function showVersion(elementId) {
   element.textContent = manifest.version_name || `v${manifest.version}`;
 }
 
+// What a claude.ai page path is showing. A classic conversation has a hex UUID;
+// anything else after /chat/ or /cowork/ (a cse_ id, say) is a session, read
+// through the session endpoints. Matching the whole id matters: a hex-only
+// pattern would stop at the first non-hex character and fetch the wrong id.
+function exportTargetFromPath(pathname) {
+  const match = String(pathname || '').match(/\/(chat|cowork)\/([A-Za-z0-9_-]+)/);
+  if (!match) return { kind: null, id: null };
+
+  const [, route, id] = match;
+  const isConversation = route === 'chat' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+  return { kind: isConversation ? 'conversation' : 'task', id };
+}
+
 // Strip characters that are invalid in filenames on Windows or would create
 // unintended directories inside an export ZIP.
 function sanitizeFilename(name) {

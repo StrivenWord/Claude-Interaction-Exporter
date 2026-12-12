@@ -951,6 +951,16 @@ test('36. a copy taken before the last edits is recognised as an earlier version
   assert.strictEqual(matches[matches.length - 1].op, 'publish');
 });
 
+test('a chat page is a conversation only when its id is a UUID', (ctx) => {
+  const uuid = '0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d';
+  const target = (path) => vm.runInContext(`exportTargetFromPath(${JSON.stringify(path)})`, ctx);
+
+  assert.deepStrictEqual({ ...target(`/chat/${uuid}`) }, { kind: 'conversation', id: uuid });
+  assert.deepStrictEqual({ ...target('/chat/cse_01AbCd') }, { kind: 'task', id: 'cse_01AbCd' });
+  assert.deepStrictEqual({ ...target('/cowork/cse_01AbCd') }, { kind: 'task', id: 'cse_01AbCd' });
+  assert.strictEqual(target('/recents').kind, null);
+});
+
 // --- runner ------------------------------------------------------------
 
 (async () => {

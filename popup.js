@@ -35,6 +35,7 @@ function sendToContentScript(tabId, message) {
 // Check if org ID is configured on popup load
 document.addEventListener('DOMContentLoaded', async () => {
   showVersion('versionInfo');
+  showRunningExport();
 
   const orgId = await getOrgId();
   if (!orgId) {
@@ -54,30 +55,35 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 });
 
+// An export started earlier keeps running after the popup closes, so on opening
+// the popup shows where it got to, and follows it while it is open. Opening the
+// popup is also what clears the icon's badge.
+// Older than this, a stored state is a finished or abandoned run, not news.
+const RECENT_EXPORT_MS = 10 * 60 * 1000;
+
+async function showRunningExport() {
+  const { exportState } = await chrome.storage.session.get('exportState');
+  const recent = exportState && Date.now() - exportState.updated < RECENT_EXPORT_MS;
+  if (recent) showStatus(exportState.message, exportState.tone);
+  chrome.action.setBadgeText({ text: '' });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  const state = area === 'session' && changes.exportState && changes.exportState.newValue;
+  if (state) showStatus(state.message, state.tone);
+});
+
 // Handle options link click
 document.getElementById('openOptions').addEventListener('click', (e) => {
   e.preventDefault();
   chrome.runtime.openOptionsPage();
 });
   
-  // The popup exports whatever the active tab is showing. Chat conversations
-  // live at /chat/<uuid>; tasks and other Cowork sessions at /cowork/<cse_id>,
-  // and are a separate resource with a separate export path.
+  // The popup exports whatever the active tab is showing: a conversation, or a
+  // session, which is a separate resource with a separate export path.
   async function getCurrentTarget() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const url = new URL(tab.url);
-
-    const chat = url.pathname.match(/\/chat\/([a-f0-9-]+)/);
-    if (chat) {
-      return { tab, kind: 'conversation', id: chat[1] };
-    }
-
-    const cowork = url.pathname.match(/\/cowork\/([A-Za-z0-9_-]+)/);
-    if (cowork) {
-      return { tab, kind: 'task', id: cowork[1] };
-    }
-
-    return { tab, kind: null, id: null };
+    return { tab, ...exportTargetFromPath(new URL(tab.url).pathname) };
   }
   
   // Show status message
@@ -166,7 +172,7 @@ document.getElementById('exportCurrent').addEventListener('click', async () => {
   document.getElementById('exportAll').addEventListener('click', async () => {
     const button = document.getElementById('exportAll');
     button.disabled = true;
-    showStatus('Fetching all conversations...', 'info');
+    showStatus('Exporting all conversations. Progress shows on the toolbar icon, so you can close this popup.', 'info');
     
     try {
       const orgId = await getOrgId();
