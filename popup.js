@@ -60,24 +60,11 @@ document.getElementById('openOptions').addEventListener('click', (e) => {
   chrome.runtime.openOptionsPage();
 });
   
-  // The popup exports whatever the active tab is showing. Chat conversations
-  // live at /chat/<uuid>; tasks and other Cowork sessions at /cowork/<cse_id>,
-  // and are a separate resource with a separate export path.
+  // The popup exports whatever the active tab is showing: a conversation, or a
+  // session, which is a separate resource with a separate export path.
   async function getCurrentTarget() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const url = new URL(tab.url);
-
-    const chat = url.pathname.match(/\/chat\/([a-f0-9-]+)/);
-    if (chat) {
-      return { tab, kind: 'conversation', id: chat[1] };
-    }
-
-    const cowork = url.pathname.match(/\/cowork\/([A-Za-z0-9_-]+)/);
-    if (cowork) {
-      return { tab, kind: 'task', id: cowork[1] };
-    }
-
-    return { tab, kind: null, id: null };
+    return { tab, ...exportTargetFromPath(new URL(tab.url).pathname) };
   }
   
   // Show status message
