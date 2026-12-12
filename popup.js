@@ -153,7 +153,7 @@ document.getElementById('exportCurrent').addEventListener('click', async () => {
   document.getElementById('exportAll').addEventListener('click', async () => {
     const button = document.getElementById('exportAll');
     button.disabled = true;
-    showStatus('Fetching all conversations...', 'info');
+    showStatus('Exporting all conversations. Progress shows on the Claude.ai page, so you can close this popup.', 'info');
     
     try {
       const orgId = await getOrgId();

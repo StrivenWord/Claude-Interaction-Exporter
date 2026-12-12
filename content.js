@@ -89,6 +89,31 @@ function readConversation(orgId, conversationId, format) {
     : fetchConversationDetail(orgId, conversationId).then(data => ({ data }));
 }
 
+// A batch outlives the popup, which closes the moment focus leaves it and takes
+// its status line along. Progress and the outcome are shown on the page itself.
+function exportNotice(message, tone = 'info') {
+  let notice = document.getElementById('claude-exporter-notice');
+  if (!notice) {
+    notice = document.createElement('div');
+    notice.id = 'claude-exporter-notice';
+    notice.setAttribute('role', 'status');
+    document.body.appendChild(notice);
+  }
+  clearTimeout(notice._dismiss);
+  notice.className = `claude-exporter-notice ${tone}`;
+  notice.textContent = message;
+
+  if (tone !== 'info') {
+    notice._dismiss = setTimeout(() => notice.remove(), tone === 'error' ? 15000 : 6000);
+  }
+}
+
+function batchProgressMessage(noun, { phase, percent, total, completed, skipped, failed }) {
+  if (phase === 'archiving') return `Building the ZIP of ${total} ${noun}…`;
+  return `Exporting ${noun}: ${completed + skipped + failed} of ${total} (${percent}%)` +
+    (failed ? `, ${failed} failed` : '');
+}
+
 function todayStamp() {
   return new Date().toISOString().split('T')[0];
 }
@@ -130,6 +155,7 @@ function handleExportMessage(request, sender, sendResponse) {
 
   if (request.action === 'exportAllConversations') {
     console.log('Export all conversations request received:', request);
+    exportNotice('Fetching the conversation list…');
 
     Promise.all([
       fetchConversationList(request.orgId),
@@ -144,6 +170,7 @@ function handleExportMessage(request, sender, sendResponse) {
         const result = await runBatch({
           items: conversations.map(conv => ({ id: conv.uuid, name: conv.name })),
           noun: 'conversations',
+          onProgress: (progress) => exportNotice(batchProgressMessage('conversations', progress)),
           renderItem: async (item) => {
             const capture = await readConversation(request.orgId, item.id, request.format);
             applyModel(capture.data);
@@ -158,6 +185,7 @@ function handleExportMessage(request, sender, sendResponse) {
           }
         });
 
+        exportNotice(describeBatch(result, 'conversations'), result.failed > 0 ? 'error' : 'success');
         sendResponse({
           success: true,
           count: result.completed,
@@ -166,6 +194,7 @@ function handleExportMessage(request, sender, sendResponse) {
       })
       .catch(error => {
         console.error('Export all conversations error:', error);
+        exportNotice(`Export failed: ${error.message}`, 'error');
         sendResponse({ success: false, error: error.message, details: error.stack });
       });
 
