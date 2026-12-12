@@ -90,22 +90,13 @@ function readConversation(orgId, conversationId, format) {
 }
 
 // A batch outlives the popup, which closes the moment focus leaves it and takes
-// its status line along. Progress and the outcome are shown on the page itself.
-function exportNotice(message, tone = 'info') {
-  let notice = document.getElementById('claude-exporter-notice');
-  if (!notice) {
-    notice = document.createElement('div');
-    notice.id = 'claude-exporter-notice';
-    notice.setAttribute('role', 'status');
-    document.body.appendChild(notice);
-  }
-  clearTimeout(notice._dismiss);
-  notice.className = `claude-exporter-notice ${tone}`;
-  notice.textContent = message;
-
-  if (tone !== 'info') {
-    notice._dismiss = setTimeout(() => notice.remove(), tone === 'error' ? 15000 : 6000);
-  }
+// its status line along. Progress goes to the background worker instead, which
+// keeps it for the popup to show when reopened and mirrors it on the toolbar
+// icon. Nothing is drawn on the claude.ai page itself.
+function exportNotice(message, tone = 'info', percent) {
+  chrome.runtime.sendMessage({ action: 'exportProgress', message, tone, percent }, () => {
+    void chrome.runtime.lastError;
+  });
 }
 
 function batchProgressMessage(noun, { phase, percent, total, completed, skipped, failed }) {
@@ -170,7 +161,7 @@ function handleExportMessage(request, sender, sendResponse) {
         const result = await runBatch({
           items: conversations.map(conv => ({ id: conv.uuid, name: conv.name })),
           noun: 'conversations',
-          onProgress: (progress) => exportNotice(batchProgressMessage('conversations', progress)),
+          onProgress: (progress) => exportNotice(batchProgressMessage('conversations', progress), 'info', progress.percent),
           renderItem: async (item) => {
             const capture = await readConversation(request.orgId, item.id, request.format);
             applyModel(capture.data);

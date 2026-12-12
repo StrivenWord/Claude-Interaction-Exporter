@@ -20,20 +20,3 @@
     background: #152750;
     transform: scale(1.1);
   }
-
-.claude-exporter-notice {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 2147483647;
-    max-width: 360px;
-    padding: 12px 16px;
-    border-radius: 8px;
-    background: #1E376C;
-    color: white;
-    font: 14px/1.4 system-ui, sans-serif;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-  }
-
-  .claude-exporter-notice.success { background: #1f6f43; }
-  .claude-exporter-notice.error { background: #a12a2a; }

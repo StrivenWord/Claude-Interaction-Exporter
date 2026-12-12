@@ -23,7 +23,27 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+// The latest export's progress, kept in session storage so a popup that was
+// closed mid-export can show it on reopening, and mirrored on the toolbar icon
+// so it is visible without opening anything. The badge is cleared once the
+// popup has been opened, which is when the outcome has been seen.
+const BADGE_COLOURS = { info: '#1E376C', success: '#1f6f43', error: '#a12a2a' };
+
+function showExportProgress({ message, tone, percent }) {
+  chrome.storage.session.set({ exportState: { message, tone, updated: Date.now() } });
+
+  const text = tone === 'error' ? '!' : tone === 'success' ? '✓' : percent != null ? `${percent}%` : '…';
+  chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOURS[tone] || BADGE_COLOURS.info });
+  chrome.action.setBadgeText({ text });
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === 'exportProgress') {
+    showExportProgress(request);
+    sendResponse({ success: true });
+    return;
+  }
+
   if (request.action === 'ensureContentScript') {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (!tabs[0]) {

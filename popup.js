@@ -35,6 +35,7 @@ function sendToContentScript(tabId, message) {
 // Check if org ID is configured on popup load
 document.addEventListener('DOMContentLoaded', async () => {
   showVersion('versionInfo');
+  showRunningExport();
 
   const orgId = await getOrgId();
   if (!orgId) {
@@ -52,6 +53,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   chrome.storage.sync.get(['defaultTags'], (result) => {
     document.getElementById('tags').value = result.defaultTags || '';
   });
+});
+
+// An export started earlier keeps running after the popup closes, so on opening
+// the popup shows where it got to, and follows it while it is open. Opening the
+// popup is also what clears the icon's badge.
+// Older than this, a stored state is a finished or abandoned run, not news.
+const RECENT_EXPORT_MS = 10 * 60 * 1000;
+
+async function showRunningExport() {
+  const { exportState } = await chrome.storage.session.get('exportState');
+  const recent = exportState && Date.now() - exportState.updated < RECENT_EXPORT_MS;
+  if (recent) showStatus(exportState.message, exportState.tone);
+  chrome.action.setBadgeText({ text: '' });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  const state = area === 'session' && changes.exportState && changes.exportState.newValue;
+  if (state) showStatus(state.message, state.tone);
 });
 
 // Handle options link click
@@ -153,7 +172,7 @@ document.getElementById('exportCurrent').addEventListener('click', async () => {
   document.getElementById('exportAll').addEventListener('click', async () => {
     const button = document.getElementById('exportAll');
     button.disabled = true;
-    showStatus('Exporting all conversations. Progress shows on the Claude.ai page, so you can close this popup.', 'info');
+    showStatus('Exporting all conversations. Progress shows on the toolbar icon, so you can close this popup.', 'info');
     
     try {
       const orgId = await getOrgId();
